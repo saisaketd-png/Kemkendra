@@ -3,6 +3,7 @@ import { Navbar } from "@/features/home/components/Navbar";
 import { Footer } from "@/features/home/components/Footer";
 import { CANONICAL_CATEGORIES, getCategoryCounts } from "@/features/categories/api/categoryApi";
 import { getProducts } from "@/features/products/api/getProducts";
+import { fetchOfferingsMapForProducts } from "@/lib/api";
 import { ProductPage, ProductQueryParams } from "@/features/products/types/product";
 import { ProductCatalogTable } from "@/features/products/components/ProductCatalogTable";
 import { ProductFilters } from "@/features/products/components/ProductFilters";
@@ -205,6 +206,7 @@ export default async function CategoryDetailPage({
 
   const products = productPage.content || [];
   const totalElements = productPage.totalElements || 0;
+  const initialOfferingsMap = await fetchOfferingsMapForProducts(products);
   const categories = getUniqueCategories(products);
   const countries = getUniqueCountries(products);
 
@@ -328,7 +330,10 @@ export default async function CategoryDetailPage({
                 </div>
               ) : (
                 <section className="space-y-6">
-                  <ProductCatalogTable products={products} />
+                  <ProductCatalogTable
+                    products={products}
+                    initialOfferingsMap={initialOfferingsMap}
+                  />
                   <ProductPagination
                     queryParams={queryParams}
                     totalElements={totalElements}

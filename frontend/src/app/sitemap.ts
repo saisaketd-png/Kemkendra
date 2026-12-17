@@ -9,6 +9,24 @@ export const revalidate = 0;
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://kemkendra.online";
 
+/** Paginates backend collection endpoints (which cap page size at 100) for full sitemap coverage. */
+async function fetchAllSitemapItems<T>(
+  fetchPage: (page: number, size: number) => Promise<{ content?: T[]; totalPages?: number } | null | undefined>,
+  pageSize = 100,
+  maxPages = 50
+): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 0; page < maxPages; page++) {
+    const res = await fetchPage(page, pageSize);
+    const content = res?.content || [];
+    if (content.length === 0) break;
+    items.push(...content);
+    const totalPages = res?.totalPages ?? 1;
+    if (page + 1 >= totalPages) break;
+  }
+  return items;
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     {
@@ -119,36 +137,36 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  // Dynamic products and chemicals
+  // Dynamic products and chemicals (paginated because backend caps page size at 100)
   let productRoutes: MetadataRoute.Sitemap = [];
   try {
-    const productPage = await getProducts({ size: 1000 });
-    if (productPage && productPage.content) {
-      productRoutes = productPage.content.map((product) => ({
-        url: `${BASE_URL}/products/${product.productCode || product.id}`,
-        lastModified: product.updatedAt ? new Date(product.updatedAt) : new Date(),
-        changeFrequency: "weekly" as const,
-        priority: 0.8,
-      }));
-    }
+    const allProducts = await fetchAllSitemapItems((page, size) =>
+      getProducts({ page, size })
+    );
+    productRoutes = allProducts.map((product) => ({
+      url: `${BASE_URL}/products/${product.productCode || product.id}`,
+      lastModified: product.updatedAt ? new Date(product.updatedAt) : new Date(),
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    }));
   } catch (error) {
     if (process.env.NODE_ENV !== "production") {
       console.warn("Could not fetch product catalog for sitemap generation:", error);
     }
   }
 
-  // Dynamic suppliers (active and verified)
+  // Dynamic suppliers (active and verified, paginated)
   let supplierRoutes: MetadataRoute.Sitemap = [];
   try {
-    const supplierPage = await getSuppliers({ size: 1000, verified: true });
-    if (supplierPage && supplierPage.content) {
-      supplierRoutes = supplierPage.content.map((supplier) => ({
-        url: `${BASE_URL}/suppliers/${supplier.id}`,
-        lastModified: new Date(),
-        changeFrequency: "weekly" as const,
-        priority: 0.7,
-      }));
-    }
+    const allSuppliers = await fetchAllSitemapItems((page, size) =>
+      getSuppliers({ page, size, verified: true })
+    );
+    supplierRoutes = allSuppliers.map((supplier) => ({
+      url: `${BASE_URL}/suppliers/${supplier.id}`,
+      lastModified: new Date(),
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    }));
   } catch (error) {
     if (process.env.NODE_ENV !== "production") {
       console.warn("Could not fetch supplier directory for sitemap generation:", error);

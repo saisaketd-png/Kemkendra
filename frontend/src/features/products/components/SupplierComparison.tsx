@@ -65,14 +65,19 @@ export type ProductSupplier = {
 interface SupplierComparisonProps {
   productId: string;
   productName: string;
+  initialSuppliers?: ProductSupplier[];
 }
 
-export default function SupplierComparison({ productId, productName }: SupplierComparisonProps) {
+export default function SupplierComparison({
+  productId,
+  productName,
+  initialSuppliers,
+}: SupplierComparisonProps) {
   const toast = useToast();
-  const [suppliers, setSuppliers] = useState<ProductSupplier[]>([]);
+  const [suppliers, setSuppliers] = useState<ProductSupplier[]>(initialSuppliers ?? []);
   const [rfqSupplier, setRfqSupplier] = useState<ProductSupplier | null>(null);
   const [detailOffering, setDetailOffering] = useState<ProductSupplier | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialSuppliers === undefined);
   const [error, setError] = useState<string | null>(null);
   const [sortOption, setSortOption] = useState<string>("best_match");
   
@@ -102,8 +107,13 @@ export default function SupplierComparison({ productId, productName }: SupplierC
   }, [productId]);
 
   useEffect(() => {
+    if (initialSuppliers !== undefined) {
+      setSuppliers(initialSuppliers);
+      setLoading(false);
+      return;
+    }
     loadSuppliers();
-  }, [loadSuppliers]);
+  }, [loadSuppliers, initialSuppliers]);
 
   // Load Shortlist on mount
   useEffect(() => {

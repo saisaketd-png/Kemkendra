@@ -41,6 +41,7 @@ const SupplierOfferingModal = dynamic(() => import("./SupplierOfferingModal"), {
 
 interface ProductCatalogTableProps {
   products: Product[];
+  initialOfferingsMap?: Record<string, ProductSupplier[]>;
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
@@ -81,11 +82,16 @@ function ProductThumbnail({
   );
 }
 
-export function ProductCatalogTable({ products }: ProductCatalogTableProps) {
+export function ProductCatalogTable({
+  products,
+  initialOfferingsMap,
+}: ProductCatalogTableProps) {
   const toast = useToast();
 
   // Offering Cache: mapped by productCode or productId
-  const [offeringsCache, setOfferingsCache] = useState<Record<string, ProductSupplier[]>>({});
+  const [offeringsCache, setOfferingsCache] = useState<Record<string, ProductSupplier[]>>(
+    () => initialOfferingsMap ?? {}
+  );
   const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({});
   const [errorMap, setErrorMap] = useState<Record<string, string | null>>({});
 
@@ -124,7 +130,9 @@ export function ProductCatalogTable({ products }: ProductCatalogTableProps) {
 
   // Fetch Offerings for a given product
   const loadOfferingsForProduct = async (codeOrId: string) => {
-    if (offeringsCache[codeOrId] || loadingMap[codeOrId]) return;
+    if (Object.prototype.hasOwnProperty.call(offeringsCache, codeOrId) || loadingMap[codeOrId]) {
+      return;
+    }
 
     setLoadingMap((prev) => ({ ...prev, [codeOrId]: true }));
     setErrorMap((prev) => ({ ...prev, [codeOrId]: null }));
@@ -142,16 +150,22 @@ export function ProductCatalogTable({ products }: ProductCatalogTableProps) {
     }
   };
 
-  // Pre-fetch offerings on mount
+  // Pre-fetch offerings on mount only for items not hydrated via SSR
   useEffect(() => {
+    if (initialOfferingsMap) {
+      setOfferingsCache((prev) => ({ ...initialOfferingsMap, ...prev }));
+    }
     products.forEach((p) => {
       const key = p.productCode || p.id;
-      if (key && !offeringsCache[key]) {
+      const hasInitial =
+        initialOfferingsMap && Object.prototype.hasOwnProperty.call(initialOfferingsMap, key);
+      const hasCached = Object.prototype.hasOwnProperty.call(offeringsCache, key);
+      if (key && !hasInitial && !hasCached) {
         loadOfferingsForProduct(key);
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [products]);
+  }, [products, initialOfferingsMap]);
 
   // Toggle Shortlist item
   const toggleShortlist = async (offering: ProductSupplier) => {

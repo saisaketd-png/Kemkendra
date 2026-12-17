@@ -115,3 +115,28 @@ export async function fetchProductSuppliers(idOrCode: string) {
 
   return [];
 }
+
+/**
+ * Prefetches supplier offerings map for a batch of products on the server
+ * so catalog and category pages hydrate with full offerings and pricing in SSR HTML.
+ */
+export async function fetchOfferingsMapForProducts(
+  products: Array<{ id: string; productCode?: string }>
+): Promise<Record<string, any[]>> {
+  const entries = await Promise.all(
+    products.map(async (p) => {
+      const key = p.productCode || p.id;
+      if (!key) return null;
+      const offerings = await fetchProductSuppliers(key);
+      return [key, offerings] as const;
+    })
+  );
+
+  const map: Record<string, any[]> = {};
+  for (const entry of entries) {
+    if (entry) {
+      map[entry[0]] = entry[1];
+    }
+  }
+  return map;
+}

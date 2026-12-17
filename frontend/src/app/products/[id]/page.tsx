@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
-import { fetchProductDetail, resolveClientImageUrl } from "@/lib/api";
+import { fetchProductDetail, fetchProductSuppliers, resolveClientImageUrl } from "@/lib/api";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Product } from "@/features/products/types/product";
 import { ProductDetailHeroImage } from "@/features/products/components/ProductDetailHeroImage";
@@ -121,19 +121,38 @@ export default async function ProductDetailPage({
   }
 
   const canonicalCode = product.productCode || resolvedParams.id;
+  const initialOfferings = await fetchProductSuppliers(canonicalCode);
   const resolvedImageUrl = resolveClientImageUrl(product.primaryImageUrl);
 
-  // Real commercial offers only when price is present
-  const offers = product.price && product.price > 0
-    ? {
-        "@type": "Offer",
-        price: product.price,
-        priceCurrency: "INR",
-        availability: (product.stock && product.stock > 0) ? "https://schema.org/InStock" : "https://schema.org/PreOrder",
-        itemCondition: "https://schema.org/NewCondition",
-        url: `${SITE_URL}/products/${canonicalCode}`,
-      }
-    : undefined;
+  const activeOfferings = Array.isArray(initialOfferings)
+    ? initialOfferings.filter((o: any) => o.availabilityStatus === "AVAILABLE")
+    : [];
+  const validPrices = activeOfferings
+    .map((o: any) => Number(o.price))
+    .filter((p: number) => Number.isFinite(p) && p > 0);
+
+  // Real commercial offers from active supplier offerings or legacy product price
+  const offers =
+    validPrices.length > 0
+      ? {
+          "@type": "AggregateOffer",
+          offerCount: activeOfferings.length,
+          lowPrice: Math.min(...validPrices),
+          highPrice: Math.max(...validPrices),
+          priceCurrency: activeOfferings[0]?.currency || "INR",
+          availability: "https://schema.org/InStock",
+          url: `${SITE_URL}/products/${canonicalCode}`,
+        }
+      : product.price && product.price > 0
+      ? {
+          "@type": "Offer",
+          price: product.price,
+          priceCurrency: "INR",
+          availability: (product.stock && product.stock > 0) ? "https://schema.org/InStock" : "https://schema.org/PreOrder",
+          itemCondition: "https://schema.org/NewCondition",
+          url: `${SITE_URL}/products/${canonicalCode}`,
+        }
+      : undefined;
 
   // Schema.org JSON-LD Structured Data for Chemical Compound
   const productJsonLd = {
@@ -341,8 +360,9 @@ export default async function ProductDetailPage({
           {/* 2. PRIMARY MARKETPLACE SECTION: AVAILABLE FROM VERIFIED SUPPLIERS */}
           <div id="supplier-offerings" className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-8 shadow-tactile-card space-y-4">
             <SupplierComparison
-              productId={product.id || resolvedParams.id}
+              productId={canonicalCode}
               productName={product.name}
+              initialSuppliers={initialOfferings}
             />
           </div>
 

@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import { Navbar } from "@/features/home/components/Navbar";
 import { Footer } from "@/features/home/components/Footer";
 import { getProducts } from "@/features/products/api/getProducts";
+import { fetchOfferingsMapForProducts } from "@/lib/api";
 
 import { ProductPage, ProductQueryParams } from "@/features/products/types/product";
 import { ProductFilters } from "@/features/products/components/ProductFilters";
@@ -114,6 +115,7 @@ export default async function ProductsPage(props: {
 
   const products = productPage.content || [];
   const totalElements = productPage.totalElements || 0;
+  const initialOfferingsMap = await fetchOfferingsMapForProducts(products);
 
   // Categories & Countries fallback
   const categories = getUniqueCategories(products);
@@ -202,7 +204,10 @@ export default async function ProductsPage(props: {
                 <ProductEmptyState searchQuery={queryParams.search} />
               ) : (
                 <section className="space-y-6" aria-label="Chemical Catalog entries">
-                  <ProductCatalogTable products={products} />
+                  <ProductCatalogTable
+                    products={products}
+                    initialOfferingsMap={initialOfferingsMap}
+                  />
 
                   <ProductPagination
                     queryParams={queryParams}
